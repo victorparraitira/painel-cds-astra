@@ -368,6 +368,9 @@ html:not(.pdfmode) .cdt th{font-size:10px;letter-spacing:.02em}
 html:not(.pdfmode) .cdt .delta{font-size:10.5px;padding:1px 4px}
 html:not(.pdfmode) .ins-body li{font-size:13px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* tema claro: textos dos cartões no mesmo cinza das informações secundárias (--ink-2) */
+:root:not([data-theme="dark"]) :is(.kpi,.card,.rvk,.rvc,.mini){--ink:#5a504d;color:var(--ink)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) :is(.kpi,.card,.rvk,.rvc,.mini){--ink:#f6f1ef}}
 </style>
 
 <div class="app">
