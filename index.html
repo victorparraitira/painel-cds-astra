@@ -863,7 +863,7 @@ function mRVendas(){
   const VAR=['352','350','351'];
   const tvC=rvSoma(rr.filter(r=>r.f!=='AT'),'c'),atC=rvSoma(by('AT'),'c'),totC=rvSoma(rr,'c');
   const tvB=rvSoma(rr.filter(r=>r.f!=='AT'),'b'),tvS=rvSoma(rr.filter(r=>r.f!=='AT'),'s');
-  const mix=o=>o&&o.kg?o.val/o.kg:null;
+  const mix=o=>!o?null:o.kg?o.val/o.kg:0; /* valores zerados mostram Mix 0,000 */
   const n0=v=>v==null?'':nf0.format(v),n2=v=>v==null?'':nf2.format(v),n3=v=>v==null?'':v.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
   const cel=o=>o?`<td class="n">${n0(o.ped)}</td><td class="n">${n0(o.kg)}</td><td class="n">${n2(o.val)}</td><td class="n">${n3(mix(o))}</td>`:'<td></td><td></td><td></td><td></td>';
   const G='<td class="gap"></td>';
