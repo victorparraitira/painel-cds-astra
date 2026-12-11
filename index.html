@@ -850,17 +850,19 @@ function mResumo(){
 const RV=(D.rv||[]).map(r=>({d:r[0],f:r[1],c:{ped:r[2],kg:r[3],val:r[4]},b:{ped:r[5],kg:r[6],val:r[7]},s:{ped:r[8],kg:r[9],val:r[10]}}));
 const RV_NOME={'352':'BARIRI','350':'SÃO CARLOS','351':'SANTO ANTÔNIO','AT':'ATACADO'};
 const rvSoma=(rr,k)=>{const o={ped:0,kg:0,val:0,n:0};rr.forEach(r=>{const x=r[k];if(x.ped==null&&x.kg==null&&x.val==null)return;o.n++;o.ped+=x.ped||0;o.kg+=x.kg||0;o.val+=x.val||0});return o.n?o:null};
-let RV_DIA=null; /* dia escolhido no seletor; null = último dia do período */
+let RV_DIA=null,RV_FK=''; /* dia escolhido no seletor; volta ao padrão quando o período ou a unidade mudam */
 function mRVendas(){
   const R=[S.from,S.to];
-  let h=ctxLine(S.unit!=='all'?'<span class="chip">Este módulo mostra sempre as 3 filiais e o atacado</span>':'').replace(/<span class="chip( hint)?">(Comparação|Sem período|✦)[^<]*<\/span>/g,'');
+  const U=S.unit==='all'?null:S.unit,RVU=U?RV.filter(r=>r.f===U):RV;
+  const fk=S.from+'|'+S.to+'|'+S.unit;if(fk!==RV_FK){RV_FK=fk;RV_DIA=null}
+  let h=ctxLine(U?'<span class="chip">Atacado fica de fora com unidade selecionada</span>':'').replace(/<span class="chip( hint)?">(Comparação|Sem período|✦)[^<]*<\/span>/g,'');
   const dias=[...new Set(RV.map(r=>r.d))].sort();
   if(!dias.length)return h+`<section class="card"><div class="empty">A planilha ainda não tem a aba <b>Resumo Vendas</b>. Crie a aba com as colunas DATA, FILIAL (352, 350, 351 ou ATACADO), CORTE PEDIDOS, CORTE PESO KG, CORTE VALOR R$, BAIXADOS PEDIDOS, BAIXADOS PESO KG, BAIXADOS VALOR R$, SALDO PEDIDOS, SALDO PESO KG e SALDO VALOR R$, uma linha por dia e filial. A atualização diária passa a mostrar os números aqui.</div></section>`;
-  const dd=dias.filter(d=>d<=R[1]&&d>=R[0]);
-  const dia=RV_DIA&&(RV_DIA==='periodo'&&dd.length>1||dd.includes(RV_DIA))?RV_DIA:dd[dd.length-1];
+  const dd=[...new Set(RVU.map(r=>r.d))].sort().filter(d=>d<=R[1]&&d>=R[0]);
+  const dia=RV_DIA&&(RV_DIA==='periodo'&&dd.length>1||dd.includes(RV_DIA))?RV_DIA:dd.length>1?'periodo':dd[0];
   if(!dia)return h+`<section class="card"><div class="empty">Sem resumo de vendas no período. Último dia registrado: ${dFmt(dias[dias.length-1])}.</div></section>`;
-  const rr=RV.filter(r=>dia==='periodo'?dd.includes(r.d):r.d===dia),by=f=>rr.filter(r=>r.f===f);
-  const VAR=['352','350','351'];
+  const rr=RVU.filter(r=>dia==='periodo'?dd.includes(r.d):r.d===dia),by=f=>rr.filter(r=>r.f===f);
+  const VAR=U?[U]:['352','350','351'];
   const tvC=rvSoma(rr.filter(r=>r.f!=='AT'),'c'),atC=rvSoma(by('AT'),'c'),totC=rvSoma(rr,'c');
   const tvB=rvSoma(rr.filter(r=>r.f!=='AT'),'b'),tvS=rvSoma(rr.filter(r=>r.f!=='AT'),'s');
   const mix=o=>!o?null:o.kg?o.val/o.kg:0; /* valores zerados mostram Mix 0,000 */
@@ -873,7 +875,11 @@ function mRVendas(){
   const hdr=(t,p,x='')=>`<div class="hd"><img alt="AstraPlus" src="${logo}"><h2>${t}</h2>${p?`<p>${p}</p>`:''}${x}</div>`;
   const opts=dd.slice().reverse().map(d=>`<option value="${d}"${d===dia?' selected':''}>${dFmt(d)} · ${DOW[dObj(d).getUTCDay()]}</option>`).join('')+(dd.length>1?`<option value="periodo"${dia==='periodo'?' selected':''}>Soma do período (${dd.length} dias)</option>`:'');
   const semB=!tvB&&!tvS;
-  h+=`<div class="rvm"><div class="kpis">
+  h+=U?`<div class="rvm"><div class="kpis">
+   ${rk('','Corte · '+RV_NOME[U].toLowerCase().replace(/(^|\s)\S/g,x=>x.toUpperCase()),F.brl(tvC&&tvC.val),`${F.n(tvC&&tvC.ped)} pedidos · Mix ${n3(mix(tvC))||"—"}`)}
+   ${rk('b','Baixados',F.brl(tvB&&tvB.val),tvB&&tvC&&tvC.val?`${F.pct(tvB.val/tvC.val)} do corte`:'sem baixados informados')}
+   ${rk('s','Saldo',F.brl(tvS&&tvS.val),tvS&&tvC&&tvC.val?`${F.pct(tvS.val/tvC.val)} do corte`:'sem saldo informado')}
+  </div>`:`<div class="rvm"><div class="kpis">
    ${rk('','Corte · total vendas',F.brl(totC&&totC.val),`${F.n(totC&&totC.ped)} pedidos · ${F.n(totC&&totC.kg)} kg`)}
    ${rk('','Corte · varejo',F.brl(tvC&&tvC.val),`${F.n(tvC&&tvC.ped)} pedidos · Mix ${n3(mix(tvC))||"—"}`)}
    ${rk('','Corte · atacado',F.brl(atC&&atC.val),`${F.n(atC&&atC.ped)} pedidos · Mix ${n3(mix(atC))||"—"}`)}
@@ -886,14 +892,12 @@ function mRVendas(){
    <div class="tw"><table class="rvmain"><thead><tr><th class="gap"></th><th></th><th colspan="4" class="g g-c">Corte</th><th class="gap"></th><th colspan="4" class="g g-b">Baixados</th><th class="gap"></th><th colspan="4" class="g g-s">Saldo</th><th class="gap"></th></tr>
    <tr><th class="gap"></th><th>Filial</th>${hd}<th class="gap"></th>${hd}<th class="gap"></th>${hd}<th class="gap"></th></tr></thead><tbody>
    ${VAR.map(f=>row(RV_NOME[f],rvSoma(by(f),'c'),rvSoma(by(f),'b'),rvSoma(by(f),'s'))).join('')}
-   ${row('TOTAL VAREJO',tvC,tvB,tvS,'tot')}
-   ${row('ATACADO',atC,null,null)}
-   ${row('TOTAL VENDAS',totC,null,null,'tot')}
+   ${U?'':row('TOTAL VAREJO',tvC,tvB,tvS,'tot')+row('ATACADO',atC,null,null)+row('TOTAL VENDAS',totC,null,null,'tot')}
    </tbody></table></div><p class="why" style="padding:0 16px 12px"><b>Mix R$</b> = total R$ ÷ peso. O atacado fica fora do total varejo.</p></section>`;
   if(dd.length>1){
-    const hr=dd.slice().reverse().map(d=>{const x=RV.filter(r=>r.d===d),c=rvSoma(x,'c'),b=rvSoma(x.filter(r=>r.f!=='AT'),'b'),s_=rvSoma(x.filter(r=>r.f!=='AT'),'s'),cv=rvSoma(x.filter(r=>r.f!=='AT'),'c');
+    const hr=dd.slice().reverse().map(d=>{const x=RVU.filter(r=>r.d===d),c=rvSoma(x,'c'),b=rvSoma(x.filter(r=>r.f!=='AT'),'b'),s_=rvSoma(x.filter(r=>r.f!=='AT'),'s'),cv=rvSoma(x.filter(r=>r.f!=='AT'),'c');
       return `<tr><td>${dFmt(d)}</td><td class="n">${n0(c&&c.ped)}</td><td class="n">${n0(c&&c.kg)}</td><td class="n">${n2(c&&c.val)}</td><td class="n">${n2(b&&b.val)}</td><td class="n">${n2(s_&&s_.val)}</td><td class="n">${b&&cv&&cv.val?F.pct(b.val/cv.val):''}</td></tr>`}).join('');
-    h+=`<section class="rvc">${hdr('Histórico de dias','Corte do total de vendas; baixados e saldo do varejo')}<div class="tw"><table class="hist" style="min-width:640px"><thead><tr><th>Dia</th><th>Pedidos</th><th>Peso</th><th>Corte R$</th><th>Baixados R$</th><th>Saldo R$</th><th>% baixado</th></tr></thead><tbody>${hr}</tbody></table></div></section>`;
+    h+=`<section class="rvc">${hdr('Histórico de dias',U?'Corte, baixados e saldo de '+RV_NOME[U]:'Corte do total de vendas; baixados e saldo do varejo')}<div class="tw"><table class="hist" style="min-width:640px"><thead><tr><th>Dia</th><th>Pedidos</th><th>Peso</th><th>Corte R$</th><th>Baixados R$</th><th>Saldo R$</th><th>% baixado</th></tr></thead><tbody>${hr}</tbody></table></div></section>`;
   }
   h+=`</div>`;
   return h;
@@ -1358,7 +1362,7 @@ function render(){
   document.getElementById('fPreset').value=S.preset;document.getElementById('hojeBtn').setAttribute('aria-pressed',String(S.preset==='hoje'));
   {const ps=document.getElementById('fPreset');const SH={hoje:'Hoje',ytd:'2026',y2025:'2025',l30:'30 dias',l90:'90 dias',l12:'12 meses',all:'Tudo'};const pl=S.preset==='custom'?dFmt(S.from).slice(0,5)+'–'+dFmt(S.to).slice(0,5):(SH[S.preset]||ps.options[ps.selectedIndex].text);document.getElementById('fSum').textContent='Filtros · '+pl+(S.unit==='all'?'':' · '+S.unit)}
   document.getElementById('fFrom').value=S.from;document.getElementById('fTo').value=S.to;
-  const unitApplies=['visao','financeiro','vendas'].includes(S.mod);
+  const unitApplies=['visao','financeiro','vendas','rvendas'].includes(S.mod);
   document.querySelectorAll('#fUnit button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.u===S.unit));b.disabled=!unitApplies&&b.dataset.u!=='all'&&b.dataset.u!==S.unit});
   const el=document.getElementById('content');
   PART=new Set();if(gran()==='m'){bucketsFor([S.from,S.to],'m').forEach((k,i)=>{if(isPartial(k))PART.add(i)})}
@@ -1435,7 +1439,7 @@ function moduleCSV(){
   if(['visao','financeiro','vendas'].includes(S.mod)){rows.push(['Data','Unidade','Caminhões','Pedidos','KG','Caixas','Faturamento','Colaboradores','Capacidade KG','Otimização']);expIn(R).forEach(r=>rows.push([r.d,r.u,n(r.cam),n(r.ped),n(r.kg),n(r.cx),n(r.fat),n(r.col),n(r.cap),n(div(r.kg,r.cap))]))}
   else if(S.mod==='transferencia'){rows.push(['Data','Caminhões','KG recebidos','Caixas','Colaboradores','Duração (min)','Última chegada']);TR.filter(r=>inR(r.d,R)).forEach(r=>rows.push([r.d,n(r.cam),n(r.kg),n(r.cx),n(r.col),n(r.dur),F.hm(r.la)]))}
   else if(S.mod==='estoque'){rows.push(['Data','Operação','SKUs','Caixas','KG','Valor R$','Posição palete','Valor desconsiderado']);EST.filter(r=>inR(r.d,R)&&(r.sku||r.cx||r.kg||r.val)).forEach(r=>rows.push([r.d,D.tipos[r.t],n(r.sku),n(r.cx),n(r.kg),n(r.val),n(r.pal),r.flag?'sim':'']))}
-  else if(S.mod==='rvendas'){rows.push(['Data','Filial','Corte pedidos','Corte peso kg','Corte R$','Baixados pedidos','Baixados peso kg','Baixados R$','Saldo pedidos','Saldo peso kg','Saldo R$']);RV.filter(r=>inR(r.d,R)).forEach(r=>rows.push([r.d,RV_NOME[r.f],n(r.c.ped),n(r.c.kg),n(r.c.val),n(r.b.ped),n(r.b.kg),n(r.b.val),n(r.s.ped),n(r.s.kg),n(r.s.val)]))}
+  else if(S.mod==='rvendas'){rows.push(['Data','Filial','Corte pedidos','Corte peso kg','Corte R$','Baixados pedidos','Baixados peso kg','Baixados R$','Saldo pedidos','Saldo peso kg','Saldo R$']);RV.filter(r=>inR(r.d,R)&&(S.unit==='all'||r.f===S.unit)).forEach(r=>rows.push([r.d,RV_NOME[r.f],n(r.c.ped),n(r.c.kg),n(r.c.val),n(r.b.ped),n(r.b.kg),n(r.b.val),n(r.s.ped),n(r.s.kg),n(r.s.val)]))}
   else if(S.mod==='resumo'){rows.push(['CD','Faturamento','Peso KG','Caixas','Pedidos','Caminhões','R$/kg','R$/caixa','R$/pedido','R$/caminhão','Cx/h-colab.']);[352,350,351].forEach(u=>{const a=expAgg(expIn(R).filter(r=>r.u===u));rows.push([u,n(a.fat),n(a.kg),n(a.cx),n(a.ped),n(a.cam),n(a.rkg),n(a.rcx),n(a.tm),n(a.rcam),n(a.prod)])})}
   else {rows.push(['Mês','Caminhões','Pedidos','Caixas','KG','Dev. pedidos','Dev. caixas','Dev. KG','Reemb. pedidos','Reemb. caixas','Reemb. KG','Efet. pedidos','Efet. caixas','Efet. KG']);efMonths(R).forEach(m=>{const e=efAgg([m]);rows.push([m.k,n(m.cam),n(m.vp),n(m.vc),n(m.vk),n(m.dp),n(m.dc),n(m.dk),n(m.rp),n(m.rc),n(m.rk),n(e.ep),n(e.ec),n(e.ek)])})}
   return '﻿'+rows.map(r=>r.map(c=>{c=String(c);return /[;"\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c}).join(sep)).join('\r\n');
